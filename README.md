@@ -75,4 +75,25 @@ src/
 
 5. Open http://localhost:3000
 
+## Submission details
+
+| Item | Details |
+|------|---------|
+| Live website | https://digital-heroes-ruddy-phi.vercel.app |
+| GitHub repository | https://github.com/Yash200305/digital-heroes |
+| Hosting | Vercel (Hobby plan) |
+| Database | Supabase (PostgreSQL), project ID `cgkyxwrmvohfsmxdwemp`, region ap-southeast-2 (Sydney) |
+| Customer login | customer@example.com / demo |
+| Admin login | admin@example.com / admin |
+| Candidate | Yash Pathak |
+| Brief | Digital Heroes PRD, Level 2 (Edition 2026, v1.0) |
+
+### Pages to review
+
+- Homepage and product catalogue: `/`
+- Product configurator and live pricing: `/products/labels-stickers`
+- Customer dashboard, proof approval, and reorder: `/dashboard`
+- Admin production pipeline, manifest CSV, and print SVG: `/admin`
+- Sign in: `/login`
+
 Never commit `.env.local`. It is listed in `.gitignore`.
