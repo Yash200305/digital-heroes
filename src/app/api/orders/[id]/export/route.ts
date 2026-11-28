@@ -1,15 +1,14 @@
-import { db } from "@/lib/store";
 import { getSession } from "@/lib/auth";
 import { getProduct } from "@/lib/products";
 import { parseCsv, renderRow } from "@/lib/print";
+import { getOrder } from "@/lib/store";
 
-// Admin-only print output. GET -> manifest CSV; GET ?row=N -> SVG for that data row.
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await getSession();
   if (!user || user.role !== "admin") return new Response("Forbidden", { status: 403 });
 
   const { id } = await params;
-  const order = db.orders.find(o => o.id === id);
+  const order = await getOrder(id);
   if (!order) return new Response("Not found", { status: 404 });
 
   const latest = order.proofs.at(-1);
@@ -19,7 +18,6 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const product = getProduct(order.productSlug)!;
   const rows: Record<string, string>[] = order.csv ? parseCsv(order.csv) : [{}];
   const date = new Date().toISOString().slice(0, 10).replace(/-/g, "");
-  // Naming convention from the PRD: OrderID_ProductType_Date_Output
   const nameOf = (i: number) =>
     `${order.id}_${product.productCode}_${date}_${String(i + 1).padStart(3, "0")}`;
 

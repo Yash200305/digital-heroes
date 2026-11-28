@@ -1,18 +1,15 @@
 import Link from "next/link";
-import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
-import { db } from "@/lib/store";
+import { listOrders } from "@/lib/store";
 import { getProduct } from "@/lib/products";
 import OrderActions from "@/components/OrderActions";
 
 export default async function Dashboard() {
-  await connection();
   const user = await getSession();
   if (!user) redirect("/login");
 
-  // Customers only ever see their own orders and never production files.
-  const orders = db.orders.filter(o => o.customerId === user.id);
+  const orders = await listOrders(user.id);
 
   return (
     <main className="mx-auto max-w-4xl space-y-6 p-6">

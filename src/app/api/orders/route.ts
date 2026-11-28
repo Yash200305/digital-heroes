@@ -1,25 +1,24 @@
 import { NextResponse } from "next/server";
-import { db, nextOrderId, type Order } from "@/lib/store";
 import { getSession } from "@/lib/auth";
 import { getProduct } from "@/lib/products";
 import { quote, type QuoteInput } from "@/lib/pricing";
-import { parseCsv, safeArea, validateDesign, type Design } from "@/lib/print";
+import { safeArea, validateDesign, parseCsv, type Design } from "@/lib/print";
+import { getOrder, insertOrder, listOrders, nextOrderId, type Order } from "@/lib/store";
 
 export async function GET() {
   const user = await getSession();
   if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
-  const orders = user.role === "admin" ? db.orders : db.orders.filter(o => o.customerId === user.id);
+  const orders = await listOrders(user.role === "admin" ? undefined : user.id);
   return NextResponse.json(orders);
 }
 
-// Server-side order creation: price, geometry and CSV are all re-validated here.
-function createOrder(
+async function createOrder(
   customerId: string,
   raw: Partial<QuoteInput> & { csv?: string },
   design: Design,
   preApproved: boolean,
   reorderOf?: string,
-): Order {
+): Promise<Order> {
   if (!Array.isArray(design?.elements)) throw new Error("Design is required");
 
   const input: QuoteInput = {
@@ -32,7 +31,7 @@ function createOrder(
   const product = getProduct(input.productSlug);
   if (!product) throw new Error("Unknown product");
 
-  const q = quote(input); // throws on invalid options
+  const q = quote(input);
   const errors = validateDesign(design, safeArea(input.widthMm, input.heightMm, product.inset));
   if (errors.length) throw new Error(errors.join("; "));
 
@@ -45,15 +44,23 @@ function createOrder(
 
   const now = new Date().toISOString();
   const order: Order = {
-    id: nextOrderId(), customerId, ...input, csv, quote: q,
-    stage: "PROOF", reorderOf, createdAt: now,
+    id: await nextOrderId(),
+    customerId,
+    ...input,
+    csv,
+    quote: q,
+    stage: "PROOF",
+    reorderOf,
+    createdAt: now,
     proofs: [{
-      version: 1, design, createdAt: now,
+      version: 1,
+      design,
+      createdAt: now,
       status: preApproved ? "approved" : "pending",
       ...(preApproved ? { decidedBy: customerId, decidedAt: now } : {}),
     }],
   };
-  db.orders.unshift(order);
+  await insertOrder(order);
   return order;
 }
 
@@ -66,17 +73,17 @@ export async function POST(req: Request) {
     const body = await req.json();
 
     if (body.reorderOf) {
-      // One-click reorder: reuse previously approved artwork, no redesign needed.
-      const src = db.orders.find(o => o.id === body.reorderOf && o.customerId === user.id);
-      if (!src) return NextResponse.json({ error: "Order not found" }, { status: 404 });
+      const src = await getOrder(String(body.reorderOf));
+      if (!src || src.customerId !== user.id)
+        return NextResponse.json({ error: "Order not found" }, { status: 404 });
       const approved = src.proofs.at(-1)!;
       if (approved.status !== "approved")
         return NextResponse.json({ error: "Reorder needs previously approved artwork" }, { status: 409 });
-      const order = createOrder(user.id, src, approved.design, true, src.id);
+      const order = await createOrder(user.id, src, approved.design, true, src.id);
       return NextResponse.json(order, { status: 201 });
     }
 
-    const order = createOrder(user.id, body, body.design, false);
+    const order = await createOrder(user.id, body, body.design, false);
     return NextResponse.json(order, { status: 201 });
   } catch (e) {
     return NextResponse.json({ error: (e as Error).message }, { status: 400 });
