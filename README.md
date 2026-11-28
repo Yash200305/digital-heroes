@@ -2,7 +2,7 @@
 
 A custom web-to-print platform for a multi-division print business. Customers configure, price, design, proof, and order print products online. Staff run each job through a production pipeline and download print-ready files.
 
-**Live site:** https://YOUR-VERCEL-URL.vercel.app
+**Live site:**     https://digital-heroes-ruddy-phi.vercel.app
 
 ## Test accounts
 
